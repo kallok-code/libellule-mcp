@@ -5,6 +5,14 @@ Serveur MCP (Streamable HTTP) qui vérifie, par de **vraies lectures publiques**
 Édité par **Libellule ECO** (Saguenay, Québec) — Kevin Thibault.
 Page de l'offre : https://kallok-code.github.io/libellule-eco/ · Contact : echo.libellule@gmail.com
 
+## En ligne (19 déc. 2026)
+
+| Plateforme | Lien | Accès |
+|---|---|---|
+| MCPize (hébergé) | https://mcpize.com/mcp/libellule-mcp · endpoint `https://libellule-mcp.mcpize.run/mcp` | OAuth MCPize (compte gratuit) |
+| Hugging Face Space | https://huggingface.co/spaces/KallokTherok1994/libellule-mcp · endpoint `https://kalloktherok1994-libellule-mcp.hf.space/mcp` | public, sans clé |
+| FiatDock (catalogue x402) | https://fiatdock.com/service/svc_42a0a014-ba38-4106-a9d9-abf3baa33966 | gratuit, appel direct |
+
 ## Outils
 
 | Outil | Entrée | Ce qu'il fait réellement |

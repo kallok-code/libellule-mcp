@@ -77,6 +77,12 @@ Le dépôt contient `mcpize.yaml` (runtime TypeScript, démarrage `node dist/ind
 
 **Registre MCP officiel** (`registry.modelcontextprotocol.io`) : `server.json` (serveur distant `streamable-http`, `io.github.kallok-code/libellule-mcp`) validé par `mcp-publisher validate`, publié par le workflow GitHub Actions `.github/workflows/publish-registry.yml` (OIDC, aucun secret) au prochain tag `v*` ou manuellement depuis l'onglet Actions. La publication au registre alimente ensuite PulseMCP et Glama, qui l'importent automatiquement.
 
+## Annuaires MCP
+
+- **Glama** — https://glama.ai/mcp/servers/kallok-code/libellule-mcp : fiche du serveur, score de qualité des définitions d'outils (TDQS), outils exposés et essai en ligne avec le MCP Inspector. Le fichier `glama.json` déclare `kallok-code` comme mainteneur.
+- **Registre MCP officiel** — `io.github.kallok-code/libellule-mcp` (`server.json`, serveur distant `streamable-http`).
+- **mcpservers.org** — soumission gratuite déposée (en revue).
+
 ## Structure
 
 - `src/tools.ts` — toute la logique (fetch borné, parsing robots.txt, analyse HTML, scoring)

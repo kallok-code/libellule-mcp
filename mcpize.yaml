@@ -1,0 +1,16 @@
+version: 1
+name: libellule-mcp
+description: "Libellule ECO — Audit Presence IA (GEO/AEO): static checks of a public site's AI-crawler readiness (robots.txt, JSON-LD, FAQPage, llms.txt, sitemap) with a deterministic 0-100 score."
+runtime: typescript
+entry: src/index.ts
+
+build:
+  install: npm ci
+  command: npm run build
+
+startCommand:
+  type: http
+  command: node dist/index.js
+
+configSchema:
+  source: code

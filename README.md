@@ -75,6 +75,8 @@ npm run test:smoke   # dans un autre terminal
 
 Le dépôt contient `mcpize.yaml` (runtime TypeScript, démarrage `node dist/index.js`) et un `Dockerfile` pour [MCPize](https://mcpize.com) : `mcpize deploy` depuis le dépôt lié. Le serveur écoute le `PORT` fourni par la plateforme et expose `/health` et `/mcp`.
 
+**Registre MCP officiel** (`registry.modelcontextprotocol.io`) : `server.json` (serveur distant `streamable-http`, `io.github.kallok-code/libellule-mcp`) validé par `mcp-publisher validate`, publié par le workflow GitHub Actions `.github/workflows/publish-registry.yml` (OIDC, aucun secret) au prochain tag `v*` ou manuellement depuis l'onglet Actions. La publication au registre alimente ensuite PulseMCP et Glama, qui l'importent automatiquement.
+
 ## Structure
 
 - `src/tools.ts` — toute la logique (fetch borné, parsing robots.txt, analyse HTML, scoring)

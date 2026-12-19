@@ -1,6 +1,6 @@
 {
   "name": "libellule-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Libellule ECO — MCP server for the AI Presence audit (GEO/AEO): real static checks of a public site's readiness to be read and cited by AI search engines (robots.txt for 10 AI crawlers, JSON-LD, FAQPage, llms.txt, sitemap, metadata) with a deterministic 0-100 score.",
   "type": "module",
   "main": "dist/index.js",

@@ -109,6 +109,7 @@ function createMcpServer() {
       title: "Audit Présence IA (GEO/AEO)",
       description:
         "Fetches one public web page (HTML, robots.txt, llms.txt, sitemap.xml) and returns a deterministic 0-100 GEO/AEO readiness score with per-check evidence in French. " +
+        "robots.txt, llms.txt and sitemap.xml are looked up in the page's own directory first (sub-path hosted sites such as GitHub Pages project pages), then at the origin root. " +
         "Use it to pre-diagnose whether a site is technically readable and citable by AI search engines (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended, JSON-LD, FAQPage, llms.txt). " +
         "It is a static analysis only: no JavaScript execution, no AI model call, and it never claims whether ChatGPT or Perplexity currently cite the site.",
       inputSchema: z.object({
@@ -136,7 +137,7 @@ function createMcpServer() {
     {
       title: "AI Crawler Access (robots.txt)",
       description:
-        "Reads /robots.txt of a public site and returns, for 10 AI crawlers (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Google-Extended, CCBot, Applebot-Extended, Meta-ExternalAgent), " +
+        "Reads the robots.txt of a public site (page directory first, origin root as fallback) and returns, for 10 AI crawlers (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Google-Extended, CCBot, Applebot-Extended, Meta-ExternalAgent), " +
         "whether the homepage path '/' is allowed, the matched Allow/Disallow rule, and the declared sitemaps. Real fetch, deterministic verdict, no AI model.",
       inputSchema: z.object({
         url: z.string().describe("Public http(s) URL of the site to check (its origin hosts robots.txt)."),

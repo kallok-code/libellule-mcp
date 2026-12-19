@@ -180,6 +180,71 @@ async function fetchText(
 }
 
 /* ------------------------------------------------------------------ */
+/* Resource location (sub-path hosted sites, e.g. GitHub Pages)        */
+/* ------------------------------------------------------------------ */
+
+/** Directory of the audited page, always ending with "/". */
+export function baseDirOf(u: URL): string {
+  if (u.pathname.endsWith("/")) return u.pathname;
+  const last = u.pathname.lastIndexOf("/");
+  return last >= 0 ? u.pathname.slice(0, last + 1) : "/";
+}
+
+/**
+ * Candidate URLs for a site-level resource (robots.txt, llms.txt,
+ * sitemap.xml). A site hosted under a sub-path (GitHub Pages project
+ * site, /docs, /app) publishes these files next to its pages, not at
+ * the origin root: the page directory comes first, the origin root is
+ * kept as a documented fallback.
+ */
+export function resourceCandidates(origin: string, baseDir: string, name: string): URL[] {
+  const out: URL[] = [];
+  const seen = new Set<string>();
+  const push = (path: string) => {
+    const u = new URL(path, origin);
+    if (seen.has(u.toString())) return;
+    seen.add(u.toString());
+    out.push(u);
+  };
+  if (baseDir && baseDir !== "/") push(`${baseDir}${name}`);
+  push(`/${name}`);
+  return out;
+}
+
+interface CandidatePick {
+  found: boolean;
+  /** Winning URL when found, otherwise the first URL tried. */
+  url: URL;
+  res: FetchTextResult;
+  tried: { url: string; status: number; error?: string }[];
+}
+
+async function fetchFirstUsable(
+  f: FetchLike,
+  candidates: URL[],
+  opts: { maxBytes: number; timeoutMs: number; accept: string },
+  usable: (res: FetchTextResult) => boolean,
+): Promise<CandidatePick> {
+  const tried: { url: string; status: number; error?: string }[] = [];
+  let first: { url: URL; res: FetchTextResult } | null = null;
+  for (const url of candidates) {
+    const res = await fetchText(f, url, opts);
+    tried.push({ url: url.toString(), status: res.status, ...(res.error ? { error: res.error } : {}) });
+    if (!first) first = { url, res };
+    if (usable(res)) return { found: true, url, res, tried };
+  }
+  const fallback = first ?? {
+    url: candidates[0],
+    res: { ok: false, status: 0, finalUrl: candidates[0].toString(), contentType: "", body: "", error: "no_candidate" },
+  };
+  return { found: false, url: fallback.url, res: fallback.res, tried };
+}
+
+function describeTried(tried: { url: string; status: number; error?: string }[]): string {
+  return tried.map((t) => `${t.url} -> ${t.status || t.error || "absent"}`).join(" ; ");
+}
+
+/* ------------------------------------------------------------------ */
 /* robots.txt parsing (RFC 9309 style)                                 */
 /* ------------------------------------------------------------------ */
 
@@ -512,23 +577,49 @@ export async function auditPresenceIa(
   if (page.status === 0 || !page.ok) {
     throw new Error(`page_fetch_failed:${page.status}:${page.error ?? "http_error"}`);
   }
-  const origin = new URL(page.finalUrl).origin;
+  const finalUrl = new URL(page.finalUrl);
+  const origin = finalUrl.origin;
+  const baseDir = baseDirOf(finalUrl);
   const facts = analyzeHtml(page.body);
 
-  const robotsUrl = new URL("/robots.txt", origin);
-  const robotsRes = await fetchText(fetchImpl, robotsUrl, { maxBytes: MAX_TEXT_BYTES, timeoutMs: TEXT_TIMEOUT_MS, accept: "text/plain" });
-  const robotsExists = robotsRes.ok && robotsRes.status === 200 && robotsRes.body.trim().length > 0;
+  const robotsPick = await fetchFirstUsable(
+    fetchImpl,
+    resourceCandidates(origin, baseDir, "robots.txt"),
+    { maxBytes: MAX_TEXT_BYTES, timeoutMs: TEXT_TIMEOUT_MS, accept: "text/plain" },
+    (r) => r.ok && r.status === 200 && r.body.trim().length > 0,
+  );
+  const robotsUrl = robotsPick.url;
+  const robotsRes = robotsPick.res;
+  const robotsExists = robotsPick.found;
   const robots = robotsExists ? parseRobots(robotsRes.body) : null;
+  const robotsScopeNote = robotsExists && robotsPick.tried.length > 1
+    ? ` (trouvé sous le chemin du site; ${robotsPick.tried[0].url} -> ${robotsPick.tried[0].status || robotsPick.tried[0].error || "absent"})`
+    : "";
 
-  const llmsUrl = new URL("/llms.txt", origin);
-  const llmsRes = await fetchText(fetchImpl, llmsUrl, { maxBytes: MAX_TEXT_BYTES, timeoutMs: TEXT_TIMEOUT_MS, accept: "text/plain,text/markdown" });
-  const llmsExists = llmsRes.ok && llmsRes.status === 200 && llmsRes.body.trim().length > 20;
+  const llmsPick = await fetchFirstUsable(
+    fetchImpl,
+    resourceCandidates(origin, baseDir, "llms.txt"),
+    { maxBytes: MAX_TEXT_BYTES, timeoutMs: TEXT_TIMEOUT_MS, accept: "text/plain,text/markdown" },
+    (r) => r.ok && r.status === 200 && r.body.trim().length > 20,
+  );
+  const llmsUrl = llmsPick.url;
+  const llmsRes = llmsPick.res;
+  const llmsExists = llmsPick.found;
+  const llmsScopeNote = llmsExists && llmsPick.tried.length > 1
+    ? ` (trouvé sous le chemin du site; ${llmsPick.tried[0].url} -> ${llmsPick.tried[0].status || llmsPick.tried[0].error || "absent"})`
+    : "";
 
   let sitemapDeclared = robots?.sitemaps.length ? robots.sitemaps : [];
+  let sitemapFailure = "aucun sitemap dans robots.txt et /sitemap.xml absent ou invalide";
   if (sitemapDeclared.length === 0) {
-    const sitemapUrl = new URL("/sitemap.xml", origin);
-    const sitemapRes = await fetchText(fetchImpl, sitemapUrl, { maxBytes: 80_000, timeoutMs: TEXT_TIMEOUT_MS, accept: "application/xml,text/xml,text/plain" });
-    if (sitemapRes.ok && /<urlset|<sitemapindex/i.test(sitemapRes.body)) sitemapDeclared = [sitemapUrl.toString()];
+    const sitemapPick = await fetchFirstUsable(
+      fetchImpl,
+      resourceCandidates(origin, baseDir, "sitemap.xml"),
+      { maxBytes: 80_000, timeoutMs: TEXT_TIMEOUT_MS, accept: "application/xml,text/xml,text/plain" },
+      (r) => r.ok && /<urlset|<sitemapindex/i.test(r.body),
+    );
+    if (sitemapPick.found) sitemapDeclared = [sitemapPick.url.toString()];
+    else sitemapFailure = `aucun sitemap dans robots.txt; ${describeTried(sitemapPick.tried)} : absent ou invalide`;
   }
 
   const checks: CheckItem[] = [];
@@ -537,7 +628,9 @@ export async function auditPresenceIa(
   };
 
   add("robots_exists", "crawler_access", "robots.txt publié", robotsExists, 5,
-    robotsExists ? `${robotsUrl.toString()} -> HTTP 200 (${robotsRes.body.length} octets)` : `${robotsUrl.toString()} -> ${robotsRes.status || robotsRes.error || "absent"} : aucun robots.txt, accès permis par défaut`);
+    robotsExists
+      ? `${robotsUrl.toString()} -> HTTP 200 (${robotsRes.body.length} octets)${robotsScopeNote}`
+      : `${describeTried(robotsPick.tried)} : aucun robots.txt, accès permis par défaut`);
 
   for (const bot of AI_BOTS.filter((b) => b.scored)) {
     const verdict = robotsExists ? evaluateBot(robots, bot.id) : { allowed: true, rule: null };
@@ -565,9 +658,11 @@ export async function auditPresenceIa(
     typesPresent(["website", "breadcrumblist"]) ? "présent" : "absent");
 
   add("llms_txt", "machine_readable", "Fichier /llms.txt publié", llmsExists, 6,
-    llmsExists ? `${llmsUrl.toString()} -> HTTP 200 (${llmsRes.body.length} octets)` : `${llmsUrl.toString()} -> ${llmsRes.status || llmsRes.error || "absent"}`);
+    llmsExists
+      ? `${llmsUrl.toString()} -> HTTP 200 (${llmsRes.body.length} octets)${llmsScopeNote}`
+      : `${describeTried(llmsPick.tried)}`);
   add("sitemap", "machine_readable", "Sitemap déclaré ou accessible", sitemapDeclared.length > 0, 5,
-    sitemapDeclared.length > 0 ? `sitemap: ${sitemapDeclared.slice(0, 3).join(", ")}` : "aucun sitemap dans robots.txt et /sitemap.xml absent ou invalide");
+    sitemapDeclared.length > 0 ? `sitemap: ${sitemapDeclared.slice(0, 3).join(", ")}` : sitemapFailure);
 
   const titleLen = facts.title.length;
   add("title", "on_page", "Balise <title> présente (15-65 caractères)", titleLen >= 15 && titleLen <= 65, 3,
@@ -657,9 +752,15 @@ export async function checkAiCrawlers(
   const fetchImpl = opts?.fetchImpl ?? fetch;
   const target = normalizeTargetUrl(rawUrl);
   if (!opts?.fetchImpl && !opts?.skipDnsCheck) await assertResolvesPublic(target);
-  const robotsUrl = new URL("/robots.txt", target.origin);
-  const res = await fetchText(fetchImpl, robotsUrl, { maxBytes: MAX_TEXT_BYTES, timeoutMs: TEXT_TIMEOUT_MS, accept: "text/plain" });
-  const exists = res.ok && res.status === 200 && res.body.trim().length > 0;
+  const pick = await fetchFirstUsable(
+    fetchImpl,
+    resourceCandidates(target.origin, baseDirOf(target), "robots.txt"),
+    { maxBytes: MAX_TEXT_BYTES, timeoutMs: TEXT_TIMEOUT_MS, accept: "text/plain" },
+    (r) => r.ok && r.status === 200 && r.body.trim().length > 0,
+  );
+  const robotsUrl = pick.url;
+  const res = pick.res;
+  const exists = pick.found;
   const parsed = exists ? parseRobots(res.body) : null;
 
   const bots: BotRow[] = AI_BOTS.map((bot) => {

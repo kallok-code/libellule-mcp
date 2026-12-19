@@ -17,9 +17,13 @@ Page de l'offre : https://kallok-code.github.io/libellule-eco/ · Contact : echo
 
 | Outil | Entrée | Ce qu'il fait réellement |
 |---|---|---|
-| `audit_presence_ia` | `{"url":"https://exemple.com"}` | Récupère la page (HTML), `/robots.txt`, `/llms.txt` et le sitemap ; évalue 20 contrôles (accès des 5 robots IA, JSON-LD Organization/FAQPage/Article/WebSite, `llms.txt`, sitemap, titre, méta description, canonique, H1, `lang`, Open Graph) ; retourne score /100, note A-F, preuves, plan en 6 étapes, et l'offre d'audit humain. |
-| `check_ai_crawlers` | `{"url":"https://exemple.com"}` | Lit `/robots.txt` et rend, pour 10 robots IA (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Google-Extended, CCBot, Applebot-Extended, Meta-ExternalAgent), autorisé/bloqué + la règle `Allow`/`Disallow` appliquée, et les sitemaps déclarés. |
+| `audit_presence_ia` | `{"url":"https://exemple.com"}` | Récupère la page (HTML), `robots.txt`, `llms.txt` et le sitemap ; évalue 20 contrôles (accès des 5 robots IA, JSON-LD Organization/FAQPage/Article/WebSite, `llms.txt`, sitemap, titre, méta description, canonique, H1, `lang`, Open Graph) ; retourne score /100, note A-F, preuves, plan en 6 étapes, et l'offre d'audit humain. |
+| `check_ai_crawlers` | `{"url":"https://exemple.com"}` | Lit le `robots.txt` du site et rend, pour 10 robots IA (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, PerplexityBot, Google-Extended, CCBot, Applebot-Extended, Meta-ExternalAgent), autorisé/bloqué + la règle `Allow`/`Disallow` appliquée, et les sitemaps déclarés. |
 | `get_audit_offer` | `{}` | Information statique : livrables, prix CAD (500 $ l'audit, 2 500 $ le pack de 5, 99 $/mois la veille), la liste des 12 points et la page de contact. Aucun appel réseau, aucun paiement traité. |
+
+### Où sont lus `robots.txt`, `llms.txt` et `sitemap.xml`
+
+Les fichiers de site sont cherchés **d'abord dans le répertoire de la page auditée** (ex. `https://org.github.io/projet/robots.txt`), puis, en repli, à la **racine de l'origine** (`https://org.github.io/robots.txt`). Les sites hébergés sous un sous-chemin (GitHub Pages « project site », `/docs`, `/app`) publient ces fichiers à côté de leurs pages : les chercher uniquement à la racine de l'origine produisait des faux négatifs (constaté sur la vitrine Libellule ECO, notée 54/100 au lieu de 72/100). La preuve de chaque contrôle indique l'URL réellement lue et, en cas de repli, l'URL testée en premier.
 
 ### Ce que le serveur ne fait pas (limites écrites dans chaque réponse)
 
@@ -39,20 +43,21 @@ Exemple de réponse — mesure réelle du 19 déc. 2026 sur `https://kallok-code
 
 ```json
 {
-  "score": 54,
-  "grade": "D",
-  "passed": 11,
+  "score": 72,
+  "grade": "C",
+  "passed": 14,
   "total": 20,
-  "category_scores": { "crawler_access": 88, "structured_data": 0, "machine_readable": 0, "on_page": 100 },
+  "category_scores": { "crawler_access": 100, "structured_data": 0, "machine_readable": 100, "on_page": 100 },
   "checks": [
-    { "id": "robots_exists", "status": "fail", "max": 5, "evidence": "https://kallok-code.github.io/robots.txt -> 404 : aucun robots.txt, accès permis par défaut" },
-    { "id": "llms_txt", "status": "fail", "max": 6, "evidence": "https://kallok-code.github.io/llms.txt -> 404" }
+    { "id": "robots_exists", "status": "pass", "max": 5, "evidence": "https://kallok-code.github.io/libellule-eco/robots.txt -> HTTP 200 (88 octets)" },
+    { "id": "llms_txt", "status": "pass", "max": 6, "evidence": "https://kallok-code.github.io/libellule-eco/llms.txt -> HTTP 200 (2362 octets)" },
+    { "id": "jsonld_present", "status": "fail", "max": 5, "evidence": "aucun <script type=\"application/ld+json\"> dans le HTML reçu" }
   ],
   "limits": "Analyse statique d'une seule page (l'accueil fourni) ..."
 }
 ```
 
-Le score de la vitrine Libellule ECO elle-même est donc 54/100 (D) : le serveur ne flatte pas son éditeur.
+Le score de la vitrine Libellule ECO elle-même est donc 72/100 (C) : le serveur ne flatte pas son éditeur. Les 28 points manquants sont les données structurées JSON-LD, réellement absentes du HTML de la page (0 bloc `ld+json` vérifié) — pas un défaut de l'outil.
 
 ## Lancer en local
 

@@ -2,11 +2,13 @@ import { describe, it, expect } from "vitest";
 import {
   analyzeHtml,
   auditPresenceIa,
+  baseDirOf,
   checkAiCrawlers,
   evaluateBot,
   getAuditOffer,
   normalizeTargetUrl,
   parseRobots,
+  resourceCandidates,
   type FetchLike,
 } from "../src/tools.js";
 
@@ -212,6 +214,81 @@ describe("checkAiCrawlers", () => {
     expect(result.robots_exists).toBe(false);
     expect(result.robots_status).toBe(404);
     expect(result.bots.every((b) => b.allowed)).toBe(true);
+  });
+});
+
+describe("sub-path hosted sites (GitHub Pages project page)", () => {
+  // Regression: https://kallok-code.github.io/libellule-eco/ answered 200 for
+  // /libellule-eco/robots.txt, llms.txt, sitemap.xml while the audit fetched
+  // the origin root (404) and scored the site 54/100.
+  const SITE = "https://user.github.io/site/";
+  const subPathRoutes = () => ({
+    [SITE]: { body: GOOD_HTML },
+    "https://user.github.io/site/robots.txt": { body: GOOD_ROBOTS.replace("https://example.com/", "https://user.github.io/site/"), contentType: "text/plain" },
+    "https://user.github.io/site/llms.txt": { body: "# Libellule ECO\n\n> Audit Présence IA pour PME québécoises.\n", contentType: "text/plain" },
+    "https://user.github.io/site/sitemap.xml": { body: '<?xml version="1.0"?><urlset><url><loc>https://user.github.io/site/</loc></url></urlset>', contentType: "application/xml" },
+  });
+
+  it("baseDirOf returns the page directory with a trailing slash", () => {
+    expect(baseDirOf(new URL("https://user.github.io/site/"))).toBe("/site/");
+    expect(baseDirOf(new URL("https://user.github.io/site/index.html"))).toBe("/site/");
+    expect(baseDirOf(new URL("https://user.github.io/site/a/b/page"))).toBe("/site/a/b/");
+    expect(baseDirOf(new URL("https://example.com/"))).toBe("/");
+  });
+
+  it("resourceCandidates tries the site directory first, then the origin root", () => {
+    expect(resourceCandidates("https://user.github.io", "/site/", "robots.txt").map((u) => u.toString())).toEqual([
+      "https://user.github.io/site/robots.txt",
+      "https://user.github.io/robots.txt",
+    ]);
+    expect(resourceCandidates("https://example.com", "/", "robots.txt").map((u) => u.toString())).toEqual([
+      "https://example.com/robots.txt",
+    ]);
+  });
+
+  it("finds robots.txt, llms.txt and sitemap.xml under the site directory", async () => {
+    const routes = subPathRoutes();
+    // An instrumented fetch proves the origin-root URL is never needed: the
+    // first candidate (site directory) answers 200.
+    const requested: string[] = [];
+    const base = mockFetch(routes);
+    const f: FetchLike = async (input, init) => {
+      requested.push(typeof input === "string" ? input : input.toString());
+      return base(input, init);
+    };
+    const result = await auditPresenceIa(SITE, { fetchImpl: f, includeOffer: false });
+    const byId = Object.fromEntries(result.checks.map((c) => [c.id, c]));
+    expect(byId.robots_exists.status).toBe("pass");
+    expect(byId.robots_exists.evidence).toContain("https://user.github.io/site/robots.txt");
+    expect(byId.llms_txt.status).toBe("pass");
+    expect(byId.llms_txt.evidence).toContain("https://user.github.io/site/llms.txt");
+    expect(byId.sitemap.status).toBe("pass");
+    expect(byId.sitemap.evidence).toContain("https://user.github.io/site/sitemap.xml");
+    expect(requested).not.toContain("https://user.github.io/robots.txt");
+    // 40 (crawlers) + 10 JSON-LD? no: page has no JSON-LD -> compare with 0 for structured
+    expect(result.category_scores.crawler_access).toBe(100);
+    expect(result.category_scores.machine_readable).toBe(100);
+    expect(result.score).toBeGreaterThan(54);
+  });
+
+  it("falls back to the origin root when the file only exists there", async () => {
+    const routes = {
+      [SITE]: { body: GOOD_HTML },
+      "https://user.github.io/robots.txt": { body: GOOD_ROBOTS.replace("https://example.com/", "https://user.github.io/"), contentType: "text/plain" },
+    };
+    const result = await auditPresenceIa(SITE, { fetchImpl: mockFetch(routes), includeOffer: false });
+    const byId = Object.fromEntries(result.checks.map((c) => [c.id, c]));
+    expect(byId.robots_exists.status).toBe("pass");
+    expect(byId.robots_exists.evidence).toContain("https://user.github.io/robots.txt");
+    expect(byId.robots_exists.evidence).toContain("sous le chemin du site");
+    expect(byId.bot_gptbot.status).toBe("pass");
+  });
+
+  it("checkAiCrawlers reads the robots.txt of the site directory", async () => {
+    const result = await checkAiCrawlers(SITE, { fetchImpl: mockFetch(subPathRoutes()) });
+    expect(result.robots_exists).toBe(true);
+    expect(result.robots_url).toBe("https://user.github.io/site/robots.txt");
+    expect(result.bots.find((b) => b.bot === "GPTBot")?.allowed).toBe(true);
   });
 });
 

@@ -14,3 +14,14 @@ startCommand:
 
 configSchema:
   source: code
+
+pricing:
+  protocol: x402
+  network: base
+  recipient: "0x536fd357c4603E508936693c1C06d1F91Eb2F05b"
+  asset: usdc
+  tools:
+    - name: audit_presence_ia
+      price: "1.00"
+      description: "Rapport complet d'audit Presence IA (20 controles, score /100, preuves, plan de correction)"
+

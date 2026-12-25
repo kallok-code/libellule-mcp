@@ -512,7 +512,7 @@ export function offerInfo(): OfferInfo {
   return {
     name: "Audit Présence IA (GEO/AEO) — Libellule ECO",
     page: OFFER_PAGE,
-    contact: "echo.libellule@gmail.com",
+    contact: "info.areliaduir@gmail.com",
     one_audit_cad: 500,
     pack_of_5_cad: 2500,
     monthly_watch_cad: 99,
@@ -803,7 +803,7 @@ export function getAuditOffer(): OfferResult {
   return {
     name: "Audit Présence IA (GEO/AEO) — Libellule ECO",
     page: OFFER_PAGE,
-    contact: "echo.libellule@gmail.com",
+    contact: "info.areliaduir@gmail.com",
     prices_cad: [
       { sku: "audit-1", label: "Audit Présence IA — 1 audit", price_cad: 500, note: "Rapport 10 pages, 10 requêtes mesurées, plan de correction. Version marque blanche pour agences." },
       { sku: "audit-5", label: "Pack agences — 5 audits", price_cad: 2500, note: "5 audits livrés à votre logo et à votre nom." },

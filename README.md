@@ -9,9 +9,10 @@ Page de l'offre : https://kallok-code.github.io/libellule-eco/ · Contact : info
 
 | Plateforme | Lien | Accès |
 |---|---|---|
-| MCPize (hébergé) | ⚠️ hors service (l'endpoint mcpize.run ne répond plus) — utiliser le HF Space ci-dessous | — |
-| Hugging Face Space | https://huggingface.co/spaces/KallokTherok1994/libellule-mcp · endpoint `https://kalloktherok1994-libellule-mcp.hf.space/mcp` | public, sans clé |
+| MCPize (hébergé) | https://mcpize.com/mcp/libellule-mcp · endpoint `https://libellule-mcp.mcpize.run/mcp` | OAuth MCPize (compte gratuit) — vivant au 25/12/2026 (initialize 200) |
+| Hugging Face Space | https://huggingface.co/spaces/KallokTherok1994/libellule-mcp · endpoint `https://kalloktherok1994-libellule-mcp.hf.space/mcp` | public, sans clé — vivant au 25/12/2026 (initialize 200, 3 outils : audit_presence_ia, check_ai_crawlers, get_audit_offer) |
 | FiatDock (catalogue x402) | https://fiatdock.com/service/svc_42a0a014-ba38-4106-a9d9-abf3baa33966 | gratuit, appel direct |
+| FiatDock — Audit Présence IA (payant) | https://fiatdock.com/service/svc_81f972f1-4b6d-49ef-b584-afa0a3da966d | 0,01 USDC par appel (x402) |
 
 ## Outils
 

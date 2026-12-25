@@ -9,7 +9,7 @@ Page de l'offre : https://kallok-code.github.io/libellule-eco/ · Contact : info
 
 | Plateforme | Lien | Accès |
 |---|---|---|
-| MCPize (hébergé) | https://mcpize.com/mcp/libellule-mcp · endpoint `https://libellule-mcp.mcpize.run/mcp` | OAuth MCPize (compte gratuit) |
+| MCPize (hébergé) | ⚠️ hors service (l'endpoint mcpize.run ne répond plus) — utiliser le HF Space ci-dessous | — |
 | Hugging Face Space | https://huggingface.co/spaces/KallokTherok1994/libellule-mcp · endpoint `https://kalloktherok1994-libellule-mcp.hf.space/mcp` | public, sans clé |
 | FiatDock (catalogue x402) | https://fiatdock.com/service/svc_42a0a014-ba38-4106-a9d9-abf3baa33966 | gratuit, appel direct |
 

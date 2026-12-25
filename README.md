@@ -95,3 +95,4 @@ Le dépôt contient `mcpize.yaml` (runtime TypeScript, démarrage `node dist/ind
 ## Licence
 
 MIT — voir `LICENSE`.
+

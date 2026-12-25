@@ -14,6 +14,17 @@ Page de l'offre : https://kallok-code.github.io/libellule-eco/ · Contact : info
 | FiatDock (catalogue x402) | https://fiatdock.com/service/svc_42a0a014-ba38-4106-a9d9-abf3baa33966 | gratuit, appel direct |
 | FiatDock — Audit Présence IA (payant) | https://fiatdock.com/service/svc_81f972f1-4b6d-49ef-b584-afa0a3da966d | 0,01 USDC par appel (x402) |
 
+## Prix (état mesuré le 25/12/2026)
+
+| Voie | Produit | Prix | Preuve |
+|---|---|---|---|
+| MCP (Hugging Face, MCPize) | `audit_presence_ia`, `check_ai_crawlers`, `get_audit_offer` | aucun paiement exigé par le serveur (réponse directe testée) | `POST /mcp tools/call` → 200, score rendu sans en-tête de paiement |
+| FiatDock (catalogue x402) | svc_81f972f1 audit 20 contrôles | 0,01 USDC par appel | gateway FiatDock (402 avant appel) |
+| Site x402 direct | `GET /audit/<domaine>` | 0,05 USDC | 402, payTo 0x27Ac5f9C0bCE791973e3BAE602c8830B553c8554 |
+| Audit humain (10 requêtes réelles) | 500 $ CAD · pack 5 : 2 500 $ · veille 99 $/mois | `get_audit_offer` / page |
+
+Note : la page mcpize.com affiche « x402 $1/call » côté plateforme alors que `mcpize.yaml` déclare 0,01 USDC — écart dans le tableau de bord MCPize, à corriger côté compte MCPize.
+
 ## Outils
 
 | Outil | Entrée | Ce qu'il fait réellement |

@@ -18,7 +18,8 @@ Page de l'offre : https://kallok-code.github.io/libellule-eco/ · Contact : info
 
 | Voie | Produit | Prix | Preuve |
 |---|---|---|---|
-| MCP (Hugging Face, MCPize) | `audit_presence_ia`, `check_ai_crawlers`, `get_audit_offer` | aucun paiement exigé par le serveur (réponse directe testée) | `POST /mcp tools/call` → 200, score rendu sans en-tête de paiement |
+| MCP **MCPize** (payant) | `audit_presence_ia` — endpoint `https://libellule-mcp.mcpize.run/mcp` | 0,01 USDC par appel (x402) | `POST tools/call` → **402**, montant 10 000 atomiques, payTo 0x27Ac5f9C0bCE791973e3BAE602c8830B553c8554 (mesuré le 25/12/2026) |
+| MCP **Hugging Face Space** (démo publique, héritée) | `audit_presence_ia`, `check_ai_crawlers`, `get_audit_offer` | gratuit — aucun paiement exigé, contact de l'offre périmé (echo.libellule@gmail.com) | `POST /mcp tools/call` → 200, score rendu sans en-tête de paiement |
 | FiatDock (catalogue x402) | svc_81f972f1 audit 20 contrôles | 0,01 USDC par appel | gateway FiatDock (402 avant appel) |
 | Site x402 direct | `GET /audit/<domaine>` | 0,05 USDC | 402, payTo 0x27Ac5f9C0bCE791973e3BAE602c8830B553c8554 |
 | Audit humain (10 requêtes réelles) | 500 $ CAD · pack 5 : 2 500 $ · veille 99 $/mois | `get_audit_offer` / page |

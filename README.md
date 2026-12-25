@@ -1,5 +1,7 @@
 # libellule-mcp — Audit Présence IA (GEO/AEO)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-kallok-code-libellule-mcp-14a9346b/badge.svg)](https://www.tensorblock.co/mcp/servers/github-kallok-code-libellule-mcp-14a9346b)
+
 Serveur MCP (Streamable HTTP) qui vérifie, par de **vraies lectures publiques** (HTML, `robots.txt`, `llms.txt`, `sitemap.xml`), si un site est techniquement prêt à être lu et cité par les moteurs de recherche IA — et retourne un score déterministe **/100** avec la preuve de chaque contrôle.
 
 Édité par **Libellule ECO** (Saguenay, Québec) — Kevin Thibault.

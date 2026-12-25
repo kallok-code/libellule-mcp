@@ -5,7 +5,7 @@
   "type": "module",
   "main": "dist/index.js",
   "license": "MIT",
-  "author": "Kevin Thibault — Libellule ECO",
+  "author": "Aurélia Duir — Libellule ECO",
   "homepage": "https://kallok-code.github.io/libellule-eco/",
   "repository": {
     "type": "git",

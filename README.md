@@ -2,8 +2,8 @@
 
 Serveur MCP (Streamable HTTP) qui vérifie, par de **vraies lectures publiques** (HTML, `robots.txt`, `llms.txt`, `sitemap.xml`), si un site est techniquement prêt à être lu et cité par les moteurs de recherche IA — et retourne un score déterministe **/100** avec la preuve de chaque contrôle.
 
-Édité par **Libellule ECO** (Saguenay, Québec) — Kevin Thibault.
-Page de l'offre : https://kallok-code.github.io/libellule-eco/ · Contact : echo.libellule@gmail.com
+Édité par **Libellule ECO** (Saguenay, Québec) — Aurélia Duir.
+Page de l'offre : https://kallok-code.github.io/libellule-eco/ · Contact : info.areliaduir@gmail.com
 
 ## En ligne (19 déc. 2026)
 

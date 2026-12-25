@@ -295,7 +295,7 @@ describe("sub-path hosted sites (GitHub Pages project page)", () => {
 describe("getAuditOffer", () => {
   it("returns the CAD prices and the contact page", () => {
     const offer = getAuditOffer();
-    expect(offer.contact).toBe("echo.libellule@gmail.com");
+    expect(offer.contact).toBe("info.areliaduir@gmail.com");
     expect(offer.prices_cad.map((p) => p.price_cad)).toEqual([500, 2500, 99]);
     expect(offer.page).toContain("kallok-code.github.io/libellule-eco");
   });

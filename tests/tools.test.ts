@@ -218,9 +218,6 @@ describe("checkAiCrawlers", () => {
 });
 
 describe("sub-path hosted sites (GitHub Pages project page)", () => {
-  // Regression: https://kallok-code.github.io/libellule-eco/ answered 200 for
-  // /libellule-eco/robots.txt, llms.txt, sitemap.xml while the audit fetched
-  // the origin root (404) and scored the site 54/100.
   const SITE = "https://user.github.io/site/";
   const subPathRoutes = () => ({
     [SITE]: { body: GOOD_HTML },
@@ -236,59 +233,119 @@ describe("sub-path hosted sites (GitHub Pages project page)", () => {
     expect(baseDirOf(new URL("https://example.com/"))).toBe("/");
   });
 
-  it("resourceCandidates tries the site directory first, then the origin root", () => {
-    expect(resourceCandidates("https://user.github.io", "/site/", "robots.txt").map((u) => u.toString())).toEqual([
-      "https://user.github.io/site/robots.txt",
-      "https://user.github.io/robots.txt",
-    ]);
-    expect(resourceCandidates("https://example.com", "/", "robots.txt").map((u) => u.toString())).toEqual([
-      "https://example.com/robots.txt",
-    ]);
+  it("only considers the root for robots.txt, preserving project discovery for other files", () => {
+    const origin = "https://user.github.io";
+    expect(resourceCandidates(origin, "/site/", "robots.txt").map(String)).toEqual([origin + "/robots.txt"]);
+    for (const name of ["llms.txt", "sitemap.xml"]) {
+      expect(resourceCandidates(origin, "/site/", name).map(String)).toEqual([
+        origin + "/site/" + name, origin + "/" + name,
+      ]);
+      expect(resourceCandidates(origin, "/", name).map(String)).toEqual([origin + "/" + name]);
+    }
   });
 
-  it("finds robots.txt, llms.txt and sitemap.xml under the site directory", async () => {
-    const routes = subPathRoutes();
-    // An instrumented fetch proves the origin-root URL is never needed: the
-    // first candidate (site directory) answers 200.
+  it("ignores a nested robots.txt even on a root 404 and keeps the project files", async () => {
     const requested: string[] = [];
-    const base = mockFetch(routes);
-    const f: FetchLike = async (input, init) => {
-      requested.push(typeof input === "string" ? input : input.toString());
+    const base = mockFetch(subPathRoutes());
+    const fetchImpl: FetchLike = async (input, init) => {
+      requested.push(String(input));
       return base(input, init);
     };
-    const result = await auditPresenceIa(SITE, { fetchImpl: f, includeOffer: false });
+    const result = await auditPresenceIa(SITE, { fetchImpl, includeOffer: false });
     const byId = Object.fromEntries(result.checks.map((c) => [c.id, c]));
-    expect(byId.robots_exists.status).toBe("pass");
-    expect(byId.robots_exists.evidence).toContain("https://user.github.io/site/robots.txt");
+    expect(byId.robots_exists.status).toBe("fail");
+    expect(byId.robots_exists.evidence).toContain("https://user.github.io/robots.txt -> 404");
     expect(byId.llms_txt.status).toBe("pass");
-    expect(byId.llms_txt.evidence).toContain("https://user.github.io/site/llms.txt");
+    expect(byId.llms_txt.evidence).toContain(SITE + "llms.txt");
     expect(byId.sitemap.status).toBe("pass");
-    expect(byId.sitemap.evidence).toContain("https://user.github.io/site/sitemap.xml");
-    expect(requested).not.toContain("https://user.github.io/robots.txt");
-    // 40 (crawlers) + 10 JSON-LD? no: page has no JSON-LD -> compare with 0 for structured
-    expect(result.category_scores.crawler_access).toBe(100);
+    expect(byId.sitemap.evidence).toContain(SITE + "sitemap.xml");
+    expect(result.category_scores.crawler_access).toBe(88);
     expect(result.category_scores.machine_readable).toBe(100);
-    expect(result.score).toBeGreaterThan(54);
+    expect(result.score).toBe(94); // 85 of 90 weighted points
+    const check = await checkAiCrawlers(SITE, { fetchImpl });
+    expect(check.robots_url).toBe("https://user.github.io/robots.txt");
+    expect(check.robots_status).toBe(404);
+    expect(check.robots_exists).toBe(false);
+    expect(check.sitemaps).toEqual([]);
+    expect(requested).not.toContain(SITE + "robots.txt");
   });
+});
 
-  it("falls back to the origin root when the file only exists there", async () => {
-    const routes = {
-      [SITE]: { body: GOOD_HTML },
-      "https://user.github.io/robots.txt": { body: GOOD_ROBOTS.replace("https://example.com/", "https://user.github.io/"), contentType: "text/plain" },
+describe("robots.txt authority and page targeting", () => {
+  const origin = "https://example.com";
+  const allow = "Allow: /";
+  const deny = "Disallow: /";
+  const robots = (rules: string) => ({ body: "User-agent: GPTBot\n" + rules + "\n", contentType: "text/plain" });
+
+  it.each([
+    ["A", "/", allow, null, true],
+    ["B", "/guide/", deny, null, false],
+    ["C", "/guide/", allow, deny, true],
+    ["D", "/guide/", deny, allow, false],
+    ["E", "/guide/", allow, allow, true],
+    ["F", "/guide/", deny, deny, false],
+    ["G", "/guide/", allow + "\nDisallow: /guide/", null, false],
+    ["H", "/guide/", deny + "\nAllow: /guide/", null, true],
+  ] as const)("case %s checks both tools against the root policy", async (_, path, root, nested, allowed) => {
+    const url = origin + path;
+    const routes = mockFetch({
+      [url]: { body: GOOD_HTML },
+      [origin + "/robots.txt"]: robots(root),
+      ...(nested ? { [origin + "/guide/robots.txt"]: robots(nested) } : {}),
+    });
+    const requests: string[] = [];
+    const fetchImpl: FetchLike = async (input, init) => {
+      requests.push(String(input));
+      return routes(input, init);
     };
-    const result = await auditPresenceIa(SITE, { fetchImpl: mockFetch(routes), includeOffer: false });
-    const byId = Object.fromEntries(result.checks.map((c) => [c.id, c]));
-    expect(byId.robots_exists.status).toBe("pass");
-    expect(byId.robots_exists.evidence).toContain("https://user.github.io/robots.txt");
-    expect(byId.robots_exists.evidence).toContain("sous le chemin du site");
-    expect(byId.bot_gptbot.status).toBe("pass");
+    const check = await checkAiCrawlers(url, { fetchImpl });
+    expect(requests).toEqual([origin + "/robots.txt"]);
+    expect(check.robots_url).toBe(origin + "/robots.txt");
+    expect(check.bots.find(b => b.bot === "GPTBot")).toMatchObject({
+      allowed, blocked: !allowed, rule: root.split("\n").at(-1),
+    });
+    const audit = await auditPresenceIa(url, { fetchImpl, includeOffer: false });
+    expect(requests).not.toContain(origin + "/guide/robots.txt");
+    expect(audit.checks.find(c => c.id === "robots_exists")?.evidence).toContain(origin + "/robots.txt -> HTTP 200");
+    expect(audit.checks.find(c => c.id === "bot_gptbot")).toMatchObject({
+      status: allowed ? "pass" : "fail", points: allowed ? 7 : 0, max: 7,
+    });
   });
 
-  it("checkAiCrawlers reads the robots.txt of the site directory", async () => {
-    const result = await checkAiCrawlers(SITE, { fetchImpl: mockFetch(subPathRoutes()) });
-    expect(result.robots_exists).toBe(true);
-    expect(result.robots_url).toBe("https://user.github.io/site/robots.txt");
-    expect(result.bots.find((b) => b.bot === "GPTBot")?.allowed).toBe(true);
+  it("matches the full file and query, excluding the fragment, for every bot", async () => {
+    const rule = "Disallow: /guide/page?preview=1$";
+    for (const [suffix, allowed] of [["?preview=1", false], ["?preview=10", true], ["", true]] as const) {
+      const url = origin + "/guide/page" + suffix;
+      const fetchImpl = mockFetch({
+        [url]: { body: GOOD_HTML },
+        [origin + "/robots.txt"]: { body: "User-agent: *\n" + rule },
+      });
+      const check = await checkAiCrawlers(url + "#title", { fetchImpl });
+      expect(check.bots).toHaveLength(10);
+      for (const bot of check.bots) expect(bot).toMatchObject({ allowed, rule: allowed ? null : rule });
+      const audit = await auditPresenceIa(url + "#title", { fetchImpl });
+      const scored = audit.checks.filter(c => c.id.startsWith("bot_"));
+      expect(scored).toHaveLength(5);
+      for (const row of scored) expect(row.points).toBe(allowed ? 7 : 0);
+    }
+  });
+
+  it("uses the final page origin and path even if the policy itself redirects", async () => {
+    const landing = "https://docs.example.com/docs/index.html";
+    const root = "https://docs.example.com/robots.txt";
+    const base = mockFetch({
+      [landing]: { body: GOOD_HTML },
+      ["https://docs.example.com/policy.txt"]: robots("Disallow: /docs/index.html$"),
+    });
+    const fetchImpl: FetchLike = async (input, init) => {
+      if (String(input) === origin + "/start") return Response.redirect(landing);
+      if (String(input) === root) return Response.redirect("https://docs.example.com/policy.txt");
+      return base(input, init);
+    };
+    const audit = await auditPresenceIa(origin + "/start", { fetchImpl });
+    expect(audit.final_url).toBe(landing);
+    expect(audit.checks.find(c => c.id === "robots_exists")?.evidence).toContain(root);
+    expect(audit.checks.find(c => c.id === "bot_gptbot")).toMatchObject({ status: "fail", points: 0 });
   });
 });
 

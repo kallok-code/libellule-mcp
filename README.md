@@ -36,7 +36,10 @@ Note : la page mcpize.com affiche « x402 $1/call » côté plateforme alors que
 
 ### Où sont lus `robots.txt`, `llms.txt` et `sitemap.xml`
 
-Les fichiers de site sont cherchés **d'abord dans le répertoire de la page auditée** (ex. `https://org.github.io/projet/robots.txt`), puis, en repli, à la **racine de l'origine** (`https://org.github.io/robots.txt`). Les sites hébergés sous un sous-chemin (GitHub Pages « project site », `/docs`, `/app`) publient ces fichiers à côté de leurs pages : les chercher uniquement à la racine de l'origine produisait des faux négatifs (constaté sur la vitrine Libellule ECO, notée 54/100 au lieu de 72/100). La preuve de chaque contrôle indique l'URL réellement lue et, en cas de repli, l'URL testée en premier.
+Les deux outils consultent uniquement `/robots.txt` à la racine de l’origine ([RFC 9309, sections 2.2.2 et 2.3](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.2.2)). Pour `https://org.github.io/projet/guide?lang=fr#titre`, le fichier de référence est `https://org.github.io/robots.txt` et la cible évaluée est `/projet/guide?lang=fr`. Un fichier `/projet/robots.txt` indépendant ne remplace jamais celui de la racine, même si celui-ci est absent.
+
+- `check_ai_crawlers` évalue directement l’URL fournie sans télécharger la page.
+- `audit_presence_ia` suit les redirections de la page et utilise son origine et son chemin finaux. Il cherche `llms.txt` et, si aucun sitemap n’est déclaré, `sitemap.xml` dans le répertoire de cette page puis à la racine.
 
 ### Ce que le serveur ne fait pas (limites écrites dans chaque réponse)
 
@@ -52,25 +55,19 @@ curl -s https://<votre-serveur>/health
 # Découverte MCP (Streamable HTTP) : POST /mcp  — outils : audit_presence_ia, check_ai_crawlers, get_audit_offer
 ```
 
-Exemple de réponse — mesure réelle du 19 déc. 2026 sur `https://kallok-code.github.io/libellule-eco/` (extrait) :
+Exemple reproductible avec les réponses HTTP simulées de `tests/tools.test.ts`. Si la racine autorise toutes les pages sauf `/guide/` pour GPTBot, le contrôle de `https://example.com/guide/` donne cet extrait de `check_ai_crawlers`.
 
 ```json
 {
-  "score": 72,
-  "grade": "C",
-  "passed": 14,
-  "total": 20,
-  "category_scores": { "crawler_access": 100, "structured_data": 0, "machine_readable": 100, "on_page": 100 },
-  "checks": [
-    { "id": "robots_exists", "status": "pass", "max": 5, "evidence": "https://kallok-code.github.io/libellule-eco/robots.txt -> HTTP 200 (88 octets)" },
-    { "id": "llms_txt", "status": "pass", "max": 6, "evidence": "https://kallok-code.github.io/libellule-eco/llms.txt -> HTTP 200 (2362 octets)" },
-    { "id": "jsonld_present", "status": "fail", "max": 5, "evidence": "aucun <script type=\"application/ld+json\"> dans le HTML reçu" }
-  ],
-  "limits": "Analyse statique d'une seule page (l'accueil fourni) ..."
+  "robots_url": "https://example.com/robots.txt",
+  "robots_exists": true,
+  "bots": [
+    { "bot": "GPTBot", "allowed": false, "blocked": true, "rule": "Disallow: /guide/" }
+  ]
 }
 ```
 
-Le score de la vitrine Libellule ECO elle-même est donc 72/100 (C) : le serveur ne flatte pas son éditeur. Les 28 points manquants sont les données structurées JSON-LD, réellement absentes du HTML de la page (0 bloc `ld+json` vérifié) — pas un défaut de l'outil.
+Dans le même scénario, `audit_presence_ia` attribue 0 sur 7 au critère GPTBot. La présence d’un fichier dans le sous-dossier ne donne aucun point au critère de publication de `robots.txt`.
 
 ## Lancer en local
 

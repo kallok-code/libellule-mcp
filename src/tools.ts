@@ -190,12 +190,8 @@ export function baseDirOf(u: URL): string {
   return last >= 0 ? u.pathname.slice(0, last + 1) : "/";
 }
 
-/**
- * Candidate URLs for a site-level resource (robots.txt, llms.txt,
- * sitemap.xml). A site hosted under a sub-path (GitHub Pages project
- * site, /docs, /app) publishes these files next to its pages, not at
- * the origin root: the page directory comes first, the origin root is
- * kept as a documented fallback.
+/** RFC 9309 §2.3 fixes robots.txt at the origin root. Project-level
+ * llms.txt and sitemap.xml still take precedence over root fallbacks.
  */
 export function resourceCandidates(origin: string, baseDir: string, name: string): URL[] {
   const out: URL[] = [];
@@ -206,7 +202,7 @@ export function resourceCandidates(origin: string, baseDir: string, name: string
     seen.add(u.toString());
     out.push(u);
   };
-  if (baseDir && baseDir !== "/") push(`${baseDir}${name}`);
+  if (name !== "robots.txt" && baseDir && baseDir !== "/") push(`${baseDir}${name}`);
   push(`/${name}`);
   return out;
 }
@@ -287,6 +283,21 @@ export function parseRobots(text: string): ParsedRobots {
     }
   }
   return { groups, sitemaps };
+}
+
+// Use the page URL for rule matching, even if /robots.txt itself redirects.
+async function readRobots(fetchImpl: FetchLike, page: URL) {
+  const pick = await fetchFirstUsable(
+    fetchImpl,
+    resourceCandidates(page.origin, "/", "robots.txt"),
+    { maxBytes: MAX_TEXT_BYTES, timeoutMs: TEXT_TIMEOUT_MS, accept: "text/plain" },
+    (r) => r.ok && r.status === 200 && r.body.trim().length > 0,
+  );
+  return {
+    pick,
+    parsed: pick.found ? parseRobots(pick.res.body) : null,
+    path: page.pathname + page.search,
+  };
 }
 
 function patternToRegex(pattern: string): RegExp {
@@ -503,7 +514,7 @@ export interface AuditResult {
 }
 
 export const LIMITS_FR =
-  "Analyse statique d'une seule page (l'accueil fourni) : HTML, robots.txt, llms.txt et sitemap.xml uniquement. " +
+  "Analyse statique d'une seule page (URL finale) : HTML, robots.txt, llms.txt et sitemap.xml uniquement. " +
   "Aucune exécution JavaScript, aucun rendu, aucun appel à un modèle IA. " +
   "Le score mesure la PRÉPARATION technique d'un site à être lu et cité par les moteurs IA (GEO/AEO) ; " +
   "il ne mesure pas si ChatGPT, Perplexity ou Gemini citent réellement le site — cette mesure (10 requêtes) fait partie de l'audit humain.";
@@ -582,19 +593,8 @@ export async function auditPresenceIa(
   const baseDir = baseDirOf(finalUrl);
   const facts = analyzeHtml(page.body);
 
-  const robotsPick = await fetchFirstUsable(
-    fetchImpl,
-    resourceCandidates(origin, baseDir, "robots.txt"),
-    { maxBytes: MAX_TEXT_BYTES, timeoutMs: TEXT_TIMEOUT_MS, accept: "text/plain" },
-    (r) => r.ok && r.status === 200 && r.body.trim().length > 0,
-  );
-  const robotsUrl = robotsPick.url;
-  const robotsRes = robotsPick.res;
-  const robotsExists = robotsPick.found;
-  const robots = robotsExists ? parseRobots(robotsRes.body) : null;
-  const robotsScopeNote = robotsExists && robotsPick.tried.length > 1
-    ? ` (trouvé sous le chemin du site; ${robotsPick.tried[0].url} -> ${robotsPick.tried[0].status || robotsPick.tried[0].error || "absent"})`
-    : "";
+  const { pick: robotsPick, parsed: robots, path } = await readRobots(fetchImpl, finalUrl);
+  const { url: robotsUrl, res: robotsRes, found: robotsExists } = robotsPick;
 
   const llmsPick = await fetchFirstUsable(
     fetchImpl,
@@ -629,11 +629,11 @@ export async function auditPresenceIa(
 
   add("robots_exists", "crawler_access", "robots.txt publié", robotsExists, 5,
     robotsExists
-      ? `${robotsUrl.toString()} -> HTTP 200 (${robotsRes.body.length} octets)${robotsScopeNote}`
+      ? `${robotsUrl.toString()} -> HTTP 200 (${robotsRes.body.length} octets)`
       : `${describeTried(robotsPick.tried)} : aucun robots.txt, accès permis par défaut`);
 
   for (const bot of AI_BOTS.filter((b) => b.scored)) {
-    const verdict = robotsExists ? evaluateBot(robots, bot.id) : { allowed: true, rule: null };
+    const verdict = evaluateBot(robots, bot.id, path);
     const id = `bot_${bot.id.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
     add(id, "crawler_access", `${bot.id} autorisé (${bot.purpose})`, verdict.allowed, 7,
       robotsExists
@@ -752,19 +752,11 @@ export async function checkAiCrawlers(
   const fetchImpl = opts?.fetchImpl ?? fetch;
   const target = normalizeTargetUrl(rawUrl);
   if (!opts?.fetchImpl && !opts?.skipDnsCheck) await assertResolvesPublic(target);
-  const pick = await fetchFirstUsable(
-    fetchImpl,
-    resourceCandidates(target.origin, baseDirOf(target), "robots.txt"),
-    { maxBytes: MAX_TEXT_BYTES, timeoutMs: TEXT_TIMEOUT_MS, accept: "text/plain" },
-    (r) => r.ok && r.status === 200 && r.body.trim().length > 0,
-  );
-  const robotsUrl = pick.url;
-  const res = pick.res;
-  const exists = pick.found;
-  const parsed = exists ? parseRobots(res.body) : null;
+  const { pick, parsed, path } = await readRobots(fetchImpl, target);
+  const { url: robotsUrl, res, found: exists } = pick;
 
   const bots: BotRow[] = AI_BOTS.map((bot) => {
-    const verdict = parsed ? evaluateBot(parsed, bot.id) : { allowed: true, rule: null };
+    const verdict = evaluateBot(parsed, bot.id, path);
     return { bot: bot.id, purpose: bot.purpose, allowed: verdict.allowed, blocked: !verdict.allowed, rule: verdict.rule };
   });
   const blocked = bots.filter((b) => b.blocked).map((b) => b.bot);
@@ -779,7 +771,7 @@ export async function checkAiCrawlers(
     summary_fr: exists
       ? `robots.txt lu (${res.body.length} octets). ${blocked.length === 0 ? "Aucun robot IA bloqué." : `Robots IA bloqués: ${blocked.join(", ")}.`}`
       : `Aucun robots.txt lisible (HTTP ${res.status || res.error}) : tous les robots IA sont permis par défaut.`,
-    limits: "Lecture directe de /robots.txt (règles User-agent, Allow, Disallow, Sitemap). Les directives non standard (Crawl-delay, Content-Signal) sont rendues dans le fichier mais ne changent pas le verdict d'accès.",
+    limits: "Lecture de /robots.txt à la racine de l'origine. Évaluation du chemin et de la requête de l'URL fournie, sans charger la page. Les directives non standard (Crawl-delay, Content-Signal) sont rendues dans le fichier mais ne changent pas le verdict d'accès.",
   };
 }
 

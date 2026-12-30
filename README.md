@@ -10,16 +10,30 @@ Page de l'offre : https://kallok-code.github.io/libellule-eco/ · Contact : info
 | Plateforme | Lien | Accès |
 |---|---|---|
 | MCPize (hébergé) | https://mcpize.com/mcp/libellule-mcp · endpoint `https://libellule-mcp.mcpize.run/mcp` | OAuth MCPize (compte gratuit) — vivant au 25/12/2026 (initialize 200) |
-| Hugging Face Space | https://huggingface.co/spaces/KallokTherok1994/libellule-mcp · endpoint `https://kalloktherok1994-libellule-mcp.hf.space/mcp` | public, sans clé — vivant au 25/12/2026 (initialize 200, 3 outils) mais **build périmé** : l'offre embarquée cite encore echo.libellule@gmail.com (redéploiement bloqué, jeton HF invalide) → préférer MCPize |
+| Hugging Face Space | https://huggingface.co/spaces/KallokTherok1994/libellule-mcp · endpoint `https://kalloktherok1994-libellule-mcp.hf.space/mcp` | public, sans clé — vivant au 25/12/2026 (initialize 200, 3 outils) mais **build périmé** : l'offre embarquée cite encore info.areliaduir@gmail.com (redéploiement bloqué, jeton HF invalide) → préférer MCPize |
 | FiatDock (catalogue x402) | https://fiatdock.com/service/svc_42a0a014-ba38-4106-a9d9-abf3baa33966 | gratuit, appel direct |
 | FiatDock — Audit Présence IA (payant) | https://fiatdock.com/service/svc_81f972f1-4b6d-49ef-b584-afa0a3da966d | 0,01 USDC par appel (x402) |
+
+
+## Rail x402 durable — Worker + Academy (29 déc. 2026)
+
+| Route | Prix | Preuve |
+|---|---|---|
+| `GET https://libellule-eco-x402.libellule-eco.workers.dev/academy` | gratuit (200) | catalogue JSON des 5 cours |
+| `GET .../academy/{slug}` | 36–50 USDC (x402, USDC Base) | 5 cours : tcf-canada, ia-enseignants, bookkeeping-ai, loi25-pme, accessibilite-numerique |
+| `GET .../audit/{domaine}` | 0,05 USDC | audit 10 contrôles, score /100 |
+| `GET .../score/{domaine}` | gratuit (200) | échantillon : score, grade, 3 pires contrôles |
+| `GET .../.well-known/x402` | — | manifeste, 12 ressources |
+
+Pages des cours : https://kallok-code.github.io/libellule-eco/ (5 pages avec bouton « Payer en USDC (x402) »).
+payTo : 0x27Ac5f9C0bCE791973e3BAE602c8830B553c8554 (Base, eip155:8453).
 
 ## Prix (état mesuré le 25/12/2026)
 
 | Voie | Produit | Prix | Preuve |
 |---|---|---|---|
 | MCP **MCPize** (payant) | `audit_presence_ia` — endpoint `https://libellule-mcp.mcpize.run/mcp` | 0,01 USDC par appel (x402) | `POST tools/call` → **402**, montant 10 000 atomiques, payTo 0x27Ac5f9C0bCE791973e3BAE602c8830B553c8554 (mesuré le 25/12/2026) |
-| MCP **Hugging Face Space** (démo publique, héritée) | `audit_presence_ia`, `check_ai_crawlers`, `get_audit_offer` | gratuit — aucun paiement exigé, contact de l'offre périmé (echo.libellule@gmail.com) | `POST /mcp tools/call` → 200, score rendu sans en-tête de paiement |
+| MCP **Hugging Face Space** (démo publique, héritée) | `audit_presence_ia`, `check_ai_crawlers`, `get_audit_offer` | gratuit — aucun paiement exigé, contact de l'offre périmé (info.areliaduir@gmail.com) | `POST /mcp tools/call` → 200, score rendu sans en-tête de paiement |
 | FiatDock (catalogue x402) | svc_81f972f1 audit 20 contrôles | 0,01 USDC par appel | gateway FiatDock (402 avant appel) |
 | Site x402 direct | `GET /audit/<domaine>` | 0,05 USDC | 402, payTo 0x27Ac5f9C0bCE791973e3BAE602c8830B553c8554 |
 | Audit humain (10 requêtes réelles) | 500 $ CAD · pack 5 : 2 500 $ · veille 99 $/mois | `get_audit_offer` / page |
